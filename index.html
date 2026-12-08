@@ -33,16 +33,25 @@
 <body>
   <div class="app">
     <div class="card stack">
-      <h1>🧠 Mental Multiplication</h1>
+      <h1>🧠 Mental Math</h1>
       <div id="screen-config" class="stack">
         <div class="row">
           <label>Number of problems
             <input id="numProblems" type="number" min="1" max="200" value="10" inputmode="numeric" />
           </label>
-          <label>Digits (A × B)
+          <label>Operation
+            <select id="opMode">
+              <option value="mul">Multiply (A × B)</option>
+              <option value="add">Add (A + B)</option>
+              <option value="sub">Subtract (A − B)</option>
+              <option value="div">Divide (exact, quotient has A digits)</option>
+              <option value="mixed">Mixed (all four)</option>
+            </select>
+          </label>
+          <label>Digits (A, B)
             <div class="row">
               <input id="digitsA" type="number" min="1" max="6" value="2" style="width:90px" inputmode="numeric" />
-              <span style="align-self:center">×</span>
+              <span style="align-self:center">and</span>
               <input id="digitsB" type="number" min="1" max="6" value="2" style="width:90px" inputmode="numeric" />
             </div>
           </label>

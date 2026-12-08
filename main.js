@@ -19,23 +19,46 @@ function generateNumberWithDigits(digits) {
   return getRandomInt(min, max);
 }
 
-function generateProblems(count, digitsA, digitsB) {
+const OPS = ['mul', 'add', 'sub', 'div'];
+const SYMBOL = { mul: '×', add: '+', sub: '−', div: '÷' };
+const SPOKEN = { mul: 'times', add: 'plus', sub: 'minus', div: 'divided by' };
+
+// One problem for a single operation. Division is always exact: the divisor
+// has digitsB digits and the quotient has digitsA digits.
+function generateProblem(op, digitsA, digitsB) {
+  let a = generateNumberWithDigits(digitsA);
+  let b = generateNumberWithDigits(digitsB);
+  if (op === 'sub' && b > a) [a, b] = [b, a];
+  if (op === 'div') {
+    if (b === 1 && digitsB === 1) b = getRandomInt(2, 9);
+    a = a * b;
+  }
+  return { a, b, op };
+}
+
+function generateProblems(count, digitsA, digitsB, mode = 'mul') {
   const problems = [];
   for (let i = 0; i < count; i++) {
-    problems.push({
-      a: generateNumberWithDigits(digitsA),
-      b: generateNumberWithDigits(digitsB)
-    });
+    const op = mode === 'mixed' ? OPS[getRandomInt(0, OPS.length - 1)] : mode;
+    problems.push(generateProblem(op, digitsA, digitsB));
   }
   return problems;
 }
 
+// Sessions saved before operations existed have no `op`; treat them as multiplication.
+const opOf = (p) => p.op || 'mul';
+
 function formatProblem(p) {
-  return `${p.a} × ${p.b}`;
+  return `${p.a} ${SYMBOL[opOf(p)]} ${p.b}`;
 }
 
 function expectedAnswer(p) {
-  return p.a * p.b;
+  switch (opOf(p)) {
+    case 'add': return p.a + p.b;
+    case 'sub': return p.a - p.b;
+    case 'div': return p.a / p.b;
+    default: return p.a * p.b;
+  }
 }
 
 function show(elId) {
@@ -70,7 +93,7 @@ function stopTick() { cancelAnimationFrame(rafId); }
 
 function speak(text) {
   if (state.tts !== 'on' || !('speechSynthesis' in window)) return;
-  const utter = new SpeechSynthesisUtterance(text.replace('×', ' times '));
+  const utter = new SpeechSynthesisUtterance(text);
   if (state.voice) utter.voice = state.voice;
   utter.rate = 0.95;
   speechSynthesis.cancel();
@@ -82,6 +105,10 @@ function persistSession(session) {
   const existing = JSON.parse(localStorage.getItem(key) || '[]');
   existing.unshift(session);
   localStorage.setItem(key, JSON.stringify(existing.slice(0, 200)));
+}
+
+function modeLabel(mode) {
+  return { mul: 'Multiply', add: 'Add', sub: 'Subtract', div: 'Divide', mixed: 'Mixed' }[mode || 'mul'];
 }
 
 function loadHistory() {
@@ -99,7 +126,7 @@ function loadHistory() {
     const date = new Date(s.startedAt).toLocaleString();
     return `<div style="padding:8px 0;border-bottom:1px solid #1f2937">
       <div><strong>#${sessions.length - idx}</strong> • ${date}</div>
-      <div>${s.config.digitsA}×${s.config.digitsB}, ${total} problems • Correct: ${correct}/${total} • Avg: ${avg}s</div>
+      <div>${modeLabel(s.config.mode)} ${s.config.digitsA}d/${s.config.digitsB}d, ${total} problems • Correct: ${correct}/${total} • Avg: ${avg}s</div>
     </div>`;
   }).join('');
 }
@@ -113,7 +140,7 @@ function showProblem() {
   $('answer').focus();
   startTimer();
   tickTimer();
-  if (state.tts === 'on') speak(`${p.a} times ${p.b}`);
+  if (state.tts === 'on') speak(`${p.a} ${SPOKEN[opOf(p)]} ${p.b}`);
 }
 
 function endSession() {
@@ -185,11 +212,12 @@ function init() {
     const idx = Number($('voiceSelect').value);
     state.voice = Number.isInteger(idx) && voices[idx] ? voices[idx] : null;
 
-    state.problems = generateProblems(count, digitsA, digitsB);
+    const mode = $('opMode').value;
+    state.problems = generateProblems(count, digitsA, digitsB, mode);
     state.results = [];
     state.index = 0;
     state.sessionStartedAt = Date.now();
-    state.config = { count, digitsA, digitsB, tts: state.tts };
+    state.config = { count, digitsA, digitsB, mode, tts: state.tts };
     show('screen-practice');
     showProblem();
   });
